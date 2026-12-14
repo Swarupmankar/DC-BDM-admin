@@ -1,0 +1,132 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Dream Capital colours, taken from my.bdm-portal (src/styles/mm/tokens.css).
+   Light: burnt-orange accent on warm paper. Dark (the brand default): orange
+   on near-black. Values are HSL triplets so Tailwind can add alpha. */
+@layer base {
+  :root {
+    --background: 40 12% 95.1%; /* #F4F3F1 */
+    --foreground: 240 4.35% 4.51%; /* #0B0B0C */
+    --card: 0 0% 100%;
+    --card-foreground: 240 4.35% 4.51%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 4.35% 4.51%;
+    --primary: 17.23 86.67% 44.12%; /* #D2470F */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 40 23.08% 97.45%; /* #FAF9F7 */
+    --secondary-foreground: 240 4.35% 4.51%;
+    --muted: 40 23.08% 97.45%;
+    --muted-foreground: 240 2.59% 37.84%; /* #5E5E63 */
+    --accent: 21.43 100% 94.51%; /* #FFEDE3 */
+    --accent-foreground: 17.23 86.67% 44.12%;
+    --destructive: 354.8 60% 49.02%; /* #C8323F */
+    --destructive-foreground: 0 0% 100%;
+    --border: 40 13.64% 91.37%; /* #ECEAE6 */
+    --input: 42.86 10.77% 87.25%; /* #E2E0DB */
+    --ring: 17.23 86.67% 44.12%;
+
+    --pos: 149.43 70.67% 29.41%; /* #16804A */
+    --pos-soft: 147.69 39.39% 93.53%;
+    --neg: 354.8 60% 49.02%; /* #C8323F */
+    --neg-soft: 351.43 70% 96.08%;
+    --warn: 43.48 100% 27.06%; /* #8A6400 */
+    --warn-soft: 46.83 100% 91.96%;
+    --brand: 17.23 86.67% 44.12%;
+    --brand-soft: 21.43 100% 94.51%;
+    --brand-text: 17.23 86.67% 44.12%;
+
+    --sidebar: 0 0% 100%;
+    --sidebar-foreground: 240 4.35% 4.51%;
+    --sidebar-muted: 240 2.61% 45.1%;
+    --sidebar-active: 21.43 100% 94.51%;
+  }
+
+  .dark {
+    --background: 0 0% 1.96%; /* #050505 */
+    --foreground: 0 0% 100%;
+    --card: 240 3.45% 5.69%; /* #0E0E0F */
+    --card-foreground: 0 0% 100%;
+    --popover: 240 3.45% 5.69%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 28.06 100% 57.65%; /* #FF8C27 */
+    --primary-foreground: 240 4.35% 4.51%;
+    --secondary: 240 2.33% 8.43%; /* #151516 */
+    --secondary-foreground: 0 0% 100%;
+    --muted: 240 2.33% 8.43%;
+    --muted-foreground: 240 2.99% 67.25%; /* #A9A9AE */
+    --accent: 18 50% 11.76%; /* #2D180F */
+    --accent-foreground: 28.06 100% 57.65%;
+    --destructive: 354.8 60% 49.02%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 3.45% 11.37%; /* #1C1C1E */
+    --input: 240 3.45% 17.06%; /* #2A2A2D */
+    --ring: 28.06 100% 57.65%;
+
+    --pos: 149.02 61.62% 61.18%; /* #5FD99A */
+    --pos-soft: 154.29 35.59% 11.57%;
+    --neg: 354.87 100% 77.06%; /* #FF8A94 */
+    --neg-soft: 346.15 34.21% 14.9%;
+    --warn: 45.18 86.46% 62.35%; /* #F2C94C */
+    --warn-soft: 46.67 45.76% 11.57%;
+    --brand: 28.06 100% 57.65%;
+    --brand-soft: 18 50% 11.76%;
+    --brand-text: 28.06 100% 57.65%;
+
+    --sidebar: 240 3.45% 5.69%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-muted: 240 2.99% 67.25%;
+    --sidebar-active: 18 50% 11.76%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    font-size: 14.5px;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    margin: 0;
+  }
+
+  h1, h2, h3 {
+    letter-spacing: -0.01em;
+  }
+}
+
+@layer components {
+  /* Numbers line up in tables. */
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground;
+  }
+
+
+  /* Data tables: compact rows, sticky header inside their own scroller. */
+  .dc-table {
+    @apply w-full text-[13px];
+  }
+  .dc-table th {
+    @apply whitespace-nowrap border-b bg-muted/60 px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground;
+  }
+  .dc-table td {
+    @apply whitespace-nowrap border-b px-3 py-2.5 align-middle;
+  }
+  .dc-table tr:last-child td {
+    @apply border-b-0;
+  }
+  .dc-table tbody tr:hover td {
+    @apply bg-muted/40;
+  }
+  .dc-table th.r,
+  .dc-table td.r {
+    @apply text-right;
+  }
+}
