@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Copy, RefreshCw, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import type { Bdm, Decimal } from "@/api";
-import { useAddCorrectionMutation, useAdminRecordTopupMutation, useBdmsQuery, useClientsQuery, useCreateBdmMutation, useDefaultShareQuery, useMoveClientsMutation, useRequestsQuery, useSetBdmActiveMutation, useSetShareMutation, useUpdateBdmMutation } from "@/api";
+import { useAddCorrectionMutation, useAdminRecordTopupMutation, useBdmQuery, useBdmsQuery, useClientsQuery, useCreateBdmMutation, useDefaultShareQuery, useMoveClientsMutation, useRequestsQuery, useSetBdmActiveMutation, useSetShareMutation, useUpdateBdmMutation } from "@/api";
 import { ErrorNote, Money, Note } from "@/components/common/bits";
 import { ConfirmDialog, Field, SimpleSelect, TextDialog, useRun } from "@/components/common/forms";
 import { Button } from "@/components/ui/button";
@@ -493,70 +493,125 @@ export function MoveClientsDialog({ bdm, open, onOpenChange }: { bdm: BdmLike; o
   );
 }
 
-/** Add to or take off a BDM's platform money, with a reason. */
-export function CorrectionDialog({ bdm, open, onOpenChange }: { bdm: BdmLike; open: boolean; onOpenChange: (o: boolean) => void }) {
+export type MoneyMode = "GIVE" | "SET" | "REMOVE";
+
+const MODE_WORDS: Record<MoneyMode, { title: string; button: string; busy: string; done: string }> = {
+  GIVE: { title: "Give money to", button: "Give money", busy: "Giving…", done: "Money given" },
+  SET: { title: "Set the balance of", button: "Set balance", busy: "Setting…", done: "Balance set" },
+  REMOVE: { title: "Remove money from", button: "Remove money", busy: "Removing…", done: "Money removed" },
+};
+
+/**
+ * The admin gives, sets or removes a BDM's platform money, with a reason.
+ * Every change is an admin correction on the backend, so it lands in the
+ * BDM's ledger (with the reason and "by Admin") and in the audit log.
+ * "Set" sends the difference from the balance read just now.
+ */
+export function AdminMoneyDialog({ bdm, mode: initial, open, onOpenChange }: { bdm: BdmLike; mode: MoneyMode; open: boolean; onOpenChange: (o: boolean) => void }) {
   const [add] = useAddCorrectionMutation();
+  // Read the balance fresh when the dialog opens, so "set" works from the real figure.
+  const fresh = useBdmQuery(bdm.id, { skip: !open, refetchOnMountOrArgChange: true });
   const { busy, error, setError, run } = useRun();
-  const [direction, setDirection] = useState<"CREDIT" | "DEBIT">("CREDIT");
+  const [mode, setMode] = useState<MoneyMode>(initial);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const fid = useId();
+
+  useEffect(() => {
+    if (open) setMode(initial);
+  }, [open, initial]);
+
+  const now = round2(Number(fresh.data?.balance ?? bdm.balance));
   const a = Number(amount);
-  const valid = amount !== "" && Number.isFinite(a) && a > 0 && !!reason.trim();
-  const after = Number.isFinite(a) ? round2(Number(bdm.balance) + (direction === "CREDIT" ? a : -a)) : Number(bdm.balance);
+  const typed = amount.trim() !== "" && Number.isFinite(a);
+  const amountError = !typed ? null : mode === "SET" ? (a < 0 ? "Enter $0 or more." : null) : a > 0 ? null : "Enter an amount above $0.";
+  // What actually moves: for "set", the difference from now.
+  const delta = !typed || amountError ? 0 : mode === "GIVE" ? round2(a) : mode === "REMOVE" ? -round2(a) : round2(a - now);
+  const after = round2(now + delta);
+  const ready = typed && !amountError && delta !== 0 && !!reason.trim() && !fresh.isFetching;
+  const words = MODE_WORDS[mode];
+
   const close = (o: boolean) => {
     if (!o) {
       setError(null);
       setAmount("");
       setReason("");
-      setDirection("CREDIT");
     }
     onOpenChange(o);
   };
+
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Admin correction for {bdm.name}</DialogTitle>
-          <DialogDescription>Fixes a mistake in their platform money. It shows in their ledger with your reason.</DialogDescription>
+          <DialogTitle>
+            {words.title} {bdm.name}
+          </DialogTitle>
+          <DialogDescription>Changes their platform money at once. It's recorded in their ledger and the audit log with your reason, and {bdm.name} sees it in their own ledger.</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"
           onSubmit={async (e) => {
             e.preventDefault();
-            const out = await run(() => add({ id: bdm.id, direction, amountUsd: round2(a), reason: reason.trim() }).unwrap(), "Correction added");
+            if (!ready) return;
+            const why = reason.trim();
+            const note = mode === "SET" ? `Set balance to ${fmtUsd(after)} (was ${fmtUsd(now)}): ${why}` : why;
+            const out = await run(() => add({ id: bdm.id, direction: delta > 0 ? "CREDIT" : "DEBIT", amountUsd: Math.abs(delta), reason: note }).unwrap(), words.done);
             if (out) close(false);
           }}
         >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Add or take off">
-              <SimpleSelect
-                aria-label="Add or take off"
-                value={direction}
-                onChange={(v) => setDirection(v as "CREDIT" | "DEBIT")}
-                options={[
-                  { value: "CREDIT", label: "Add" },
-                  { value: "DEBIT", label: "Take off" },
-                ]}
-              />
-            </Field>
-            <Field label="Amount (USD)" error={amount !== "" && !(a > 0) ? "Enter an amount above $0." : null} htmlFor={`${fid}-amt`}>
-              <Input id={`${fid}-amt`} type="number" inputMode="decimal" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            </Field>
-          </div>
+          <Field label="What to do">
+            <SimpleSelect
+              aria-label="What to do"
+              value={mode}
+              onChange={(v) => {
+                setMode(v as MoneyMode);
+                setAmount("");
+              }}
+              options={[
+                { value: "GIVE", label: "Give money (add to the balance)" },
+                { value: "SET", label: "Set the balance to an amount" },
+                { value: "REMOVE", label: "Remove money (take off the balance)" },
+              ]}
+            />
+          </Field>
+          <Field label={mode === "SET" ? "New balance (USD)" : "Amount (USD)"} error={amountError} htmlFor={`${fid}-amt`}>
+            <Input id={`${fid}-amt`} type="number" inputMode="decimal" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
+          </Field>
           <Field label="Reason (required)" htmlFor={`${fid}-why`}>
-            <Textarea id={`${fid}-why`} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Top-up of 3 Dec was entered $100 short" />
+            <Textarea
+              id={`${fid}-why`}
+              rows={3}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder={mode === "GIVE" ? "e.g. Advance agreed with Dream Capital for December" : mode === "SET" ? "e.g. Opening balance agreed on 15 Dec" : "e.g. Top-up of 3 Dec was entered $100 too high"}
+            />
           </Field>
           <div className="rounded-lg border bg-muted/50 px-3 py-2 text-[13px]">
-            Now <Money value={bdm.balance} className="font-semibold" /> → after <Money value={after} className={after < 0 ? "font-semibold text-neg" : "font-semibold"} />
+            {fresh.isFetching ? (
+              "Reading the balance…"
+            ) : (
+              <>
+                Now <Money value={now} className="font-semibold" /> → after <Money value={after} className={after < 0 ? "font-semibold text-neg" : "font-semibold"} />
+                {delta !== 0 && (
+                  <span className={delta > 0 ? "text-pos" : "text-neg"}>
+                    {" "}
+                    ({delta > 0 ? "+" : "−"}
+                    {fmtUsd(Math.abs(delta))})
+                  </span>
+                )}
+              </>
+            )}
           </div>
+          {mode === "SET" && typed && !amountError && delta === 0 && !fresh.isFetching && <Note>The balance is already {fmtUsd(now)}.</Note>}
+          {after < 0 && now >= 0 && <Note tone="warn">This takes {bdm.name} below zero: their approvals stop and they get 7 days to top up.</Note>}
           {error && <ErrorNote message={error} />}
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={() => close(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={busy || !valid}>
-              {busy ? "Adding…" : direction === "CREDIT" ? "Add to platform money" : "Take off platform money"}
+            <Button type="submit" variant={delta < 0 ? "destructive" : "default"} disabled={busy || !ready}>
+              {busy ? words.busy : words.button}
             </Button>
           </DialogFooter>
         </form>

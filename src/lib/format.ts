@@ -47,7 +47,7 @@ export const LEDGER_KIND: Record<LedgerKind, string> = {
   PARTNERSHIP_PROFIT: "Partnership profit",
   PARTNERSHIP_LOSS: "Partnership loss",
   MONEY_BACK: "Money back",
-  ADMIN_CORRECTION: "Admin correction",
+  ADMIN_CORRECTION: "Admin change",
 };
 
 export const PAY_KIND: Record<PayoutKind, string> = { UPI: "UPI", BANK: "Bank", CRYPTO: "Crypto" };
