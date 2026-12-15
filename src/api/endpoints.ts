@@ -49,6 +49,12 @@ export const EP = {
     settlements: "/broker/settlements",
     settlementRerun: "/broker/settlements/rerun",
 
+    plans: "/broker/plans/all",
+    planCreate: "/broker/plans/create",
+    planUpdate: (id: Id) => `/broker/plans/update/${id}`,
+    planToggle: (id: Id) => `/broker/plans/${id}/toggle`,
+    planDelete: (id: Id) => `/broker/plans/delete/${id}`,
+
     audit: "/broker/audit",
     fx: "/broker/settings/fx",
     defaultShare: "/broker/settings/default-share",

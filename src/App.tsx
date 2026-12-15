@@ -19,6 +19,7 @@ const AdminClients = page(() => import("@/pages/admin/Clients"));
 const AdminRequests = page(() => import("@/pages/admin/Requests"));
 const AdminTrades = page(() => import("@/pages/admin/Trades"));
 const AdminPaymentMethods = page(() => import("@/pages/admin/PaymentMethods"));
+const AdminAccountTypes = page(() => import("@/pages/admin/AccountTypes"));
 const AdminSettlements = page(() => import("@/pages/admin/Settlements"));
 const AdminSettings = page(() => import("@/pages/admin/Settings"));
 const AdminAudit = page(() => import("@/pages/admin/Audit"));
@@ -71,6 +72,7 @@ export default function App() {
           <Route path="clients" element={<AdminClients />} />
           <Route path="requests" element={<AdminRequests />} />
           <Route path="trades" element={<AdminTrades />} />
+          <Route path="account-types" element={<AdminAccountTypes />} />
           <Route path="payment-methods" element={<AdminPaymentMethods />} />
           <Route path="settlements" element={<AdminSettlements />} />
           <Route path="settings" element={<AdminSettings />} />

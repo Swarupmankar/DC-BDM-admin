@@ -10,3 +10,4 @@ export * from "./trades";
 export * from "./revenue";
 export * from "./audit";
 export * from "./settings";
+export * from "./accountTypes";

@@ -89,6 +89,7 @@ function NavLinks({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
         >
           <it.icon className="h-[18px] w-[18px] shrink-0" />
           <span className="flex-1 truncate">{it.label}</span>
+          {it.tag && <span className="rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">{it.tag}</span>}
           {it.count === "requests" && waiting > 0 && (
             <span className="num min-w-[22px] rounded-md bg-primary px-1.5 py-0.5 text-center text-[11px] font-bold text-primary-foreground" aria-label={`${waiting} requests waiting`}>
               {waiting}

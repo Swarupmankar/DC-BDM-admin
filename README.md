@@ -25,6 +25,10 @@ npm test        # vitest: auth refresh/sign-out flow, password rule, money displ
 
 The sample-data build that came before this is in `backup-before-live-api-2026-12-11.zip`.
 
+## Not connected yet
+
+- **Account types** (main admin menu, tagged "Preview"): the screens are built to match the Movement Markets admin (`/broker/plans/*`), but this backend doesn't have them yet. While `ACCOUNT_TYPES_LIVE` in `src/api/config.ts` is `false`, the page shows a notice, loads nothing and saves nothing. Set it to `true` when the backend is ready.
+
 ## The API layer (`src/api/`)
 
 One RTK Query instance; each area injects its own endpoints, so every file has one job.

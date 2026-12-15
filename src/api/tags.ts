@@ -21,6 +21,7 @@ export const TAGS = [
   "Audit",
   "Settings",
   "Meta",
+  "Plan",
 ] as const;
 
 export type Tag = (typeof TAGS)[number];

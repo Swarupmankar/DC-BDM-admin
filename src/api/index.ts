@@ -17,6 +17,7 @@ export * from "./services/admin/ibs.api";
 export * from "./services/admin/revenue.api";
 export * from "./services/admin/audit.api";
 export * from "./services/admin/settings.api";
+export * from "./services/admin/accountTypes.api";
 
 export * from "./services/bdm/desk.api";
 export * from "./services/bdm/money.api";
