@@ -1,4 +1,3 @@
-import { ACCOUNT_TYPES_LIVE } from "@/api/config";
 import {
   ArrowDownToLine,
   ArrowLeftRight,
@@ -42,7 +41,7 @@ export const ADMIN_NAV: NavItem[] = [
   { to: "/admin/clients", label: "Clients", icon: Contact },
   { to: "/admin/requests", label: "Deposits and withdrawals", icon: ArrowLeftRight },
   { to: "/admin/trades", label: "Trades", icon: CandlestickChart },
-  { to: "/admin/account-types", label: "Account types", icon: Layers, tag: ACCOUNT_TYPES_LIVE ? undefined : "Preview" },
+  { to: "/admin/account-types", label: "Account types", icon: Layers },
   { to: "/admin/payment-methods", label: "Payment methods", icon: CreditCard },
   { to: "/admin/settlements", label: "Settlements", icon: CalendarCheck },
   { to: "/admin/audit", label: "Audit log", icon: History },

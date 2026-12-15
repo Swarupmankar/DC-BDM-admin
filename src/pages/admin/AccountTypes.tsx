@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Construction, Pencil, Plus, Power, Search, Trash2 } from "lucide-react";
+import { Pencil, Plus, Power, Search, Trash2 } from "lucide-react";
 import type { AccountKind, BrokerPlan, PlanBody } from "@/api";
 import { errorMessage, useAccountTypesQuery, useCreateAccountTypeMutation, useDeleteAccountTypeMutation, useToggleAccountTypeMutation, useUpdateAccountTypeMutation } from "@/api";
-import { ACCOUNT_TYPES_LIVE } from "@/api/config";
-import { Badge, Card, ErrorNote, Mono, Money, Note, PageHeader } from "@/components/common/bits";
+import { Badge, Card, ErrorNote, Mono, Money, PageHeader } from "@/components/common/bits";
 import { DataTable } from "@/components/common/DataTable";
 import { ConfirmDialog, Field, SimpleSelect, useRun } from "@/components/common/forms";
 import { Button } from "@/components/ui/button";
@@ -17,8 +16,7 @@ import { ALL, FilterBar, FilterItem } from "./parts/filters";
 type Sort = "newest" | "oldest" | "name";
 
 export default function AdminAccountTypes() {
-  // Until the backend is ready, load nothing: an empty list must not look like real data.
-  const q = useAccountTypesQuery(undefined, { skip: !ACCOUNT_TYPES_LIVE });
+  const q = useAccountTypesQuery();
   const [toggle] = useToggleAccountTypeMutation();
   const [remove] = useDeleteAccountTypeMutation();
   const toggling = useRun();
@@ -48,11 +46,6 @@ export default function AdminAccountTypes() {
           </Button>
         }
       />
-      {!ACCOUNT_TYPES_LIVE && (
-        <Note tone="warn" className="mb-4" icon={<Construction className="mt-0.5 h-4 w-4 shrink-0" />}>
-          <b>Preview: not connected yet.</b> The backend for account types isn't ready, so this page loads nothing and saves nothing. You can open the form to see how it will work, but you can't create, change or delete an account type here yet.
-        </Note>
-      )}
       <FilterBar>
         <FilterItem label="Search" className="sm:min-w-[260px] sm:flex-1">
           <div className="relative">
@@ -91,12 +84,12 @@ export default function AdminAccountTypes() {
       {q.error && <ErrorNote className="mb-4" message={errorMessage(q.error)} />}
       {toggling.error && <ErrorNote className="mb-4" message={toggling.error} />}
 
-      <Card title={ACCOUNT_TYPES_LIVE ? `${rows.length} ${rows.length === 1 ? "account type" : "account types"}` : "Account types"}>
+      <Card title={`${rows.length} ${rows.length === 1 ? "account type" : "account types"}`}>
         <DataTable
-          rows={!ACCOUNT_TYPES_LIVE || q.error ? [] : q.data && rows}
+          rows={q.error ? [] : q.data && rows}
           loading={q.isLoading}
           rowKey={(p) => p.id}
-          empty={!ACCOUNT_TYPES_LIVE ? "Account types will show here once the backend is ready." : q.data?.length ? "No account type matches these filters." : "No account types yet. Create the first one."}
+          empty={q.data?.length ? "No account type matches these filters." : "No account types yet. Create the first one."}
           rowClassName={(p) => (p.isActive ? undefined : "opacity-60")}
           columns={[
             {
@@ -112,7 +105,7 @@ export default function AdminAccountTypes() {
             { key: "kind", header: "Kind", cell: (p) => <Badge status={p.accountType === "DEMO" ? "CLOSED" : "INFO"}>{p.accountType === "DEMO" ? "Demo" : "Real"}</Badge> },
             { key: "lev", header: "Leverage", align: "right", cell: (p) => <span className="num">1:{p.leverage}</span> },
             { key: "min", header: "Min deposit", align: "right", cell: (p) => <Money value={p.minDeposit} /> },
-            { key: "com", header: "Commission", align: "right", cell: (p) => (Number(p.commission) ? <Money value={p.commission} /> : <span className="text-muted-foreground">None</span>) },
+            { key: "com", header: "Commission / lot", align: "right", cell: (p) => (Number(p.commission) ? <Money value={p.commission} /> : <span className="text-muted-foreground">None</span>) },
             { key: "feed", header: "Taker feed", hideOnMobile: true, cell: (p) => <Mono>{p.takerFeed || "—"}</Mono> },
             { key: "swap", header: "Swap", hideOnMobile: true, cell: (p) => (p.defaultSwapFree ? "Swap-free" : "Charged") },
             { key: "status", header: "Status", cell: (p) => <Badge status={p.isActive ? "ACTIVE" : "OFF"}>{p.isActive ? "Active" : "Inactive"}</Badge> },
@@ -166,6 +159,8 @@ export default function AdminAccountTypes() {
 // Number fields are kept as typed text so one can be cleared and retyped.
 // A whole number of 0 or more, or null.
 const toWhole = (t: string): number | null => (/^\d+$/.test(t.trim()) ? Number(t.trim()) : null);
+// Money of 0 or more with up to 2 decimals ("3.5"), or null.
+const toCents = (t: string): number | null => (/^\d+(\.\d{1,2})?$/.test(t.trim()) ? Number(t.trim()) : null);
 
 const EMPTY = { name: "", description: "", minDeposit: "100", leverage: "100", commission: "0", takerFeed: "", accountType: "REAL" as AccountKind, defaultSwapFree: false };
 
@@ -195,7 +190,7 @@ function AccountTypeDialog({ open, plan, onOpenChange }: { open: boolean; plan: 
     description: f.description.trim() ? undefined : "Add a short description",
     minDeposit: toWhole(f.minDeposit) === null ? "A whole number of 0 or more" : undefined,
     leverage: lev === null || lev < 1 ? "A whole number of at least 1" : undefined,
-    commission: toWhole(f.commission) === null ? "A whole number of 0 or more (0 for none)" : undefined,
+    commission: toCents(f.commission) === null ? "0 or more, up to 2 decimals (0 for none)" : undefined,
     takerFeed: editing ? undefined : !f.takerFeed ? "Required" : /^[A-Za-z0-9_-]+$/.test(f.takerFeed) ? undefined : 'Letters, digits, "_" and "-" only, no spaces',
   };
   const err = (k: keyof typeof f) => (tried ? problems[k] : undefined);
@@ -212,13 +207,13 @@ function AccountTypeDialog({ open, plan, onOpenChange }: { open: boolean; plan: 
           onSubmit={async (e) => {
             e.preventDefault();
             setTried(true);
-            if (Object.values(problems).some(Boolean) || !ACCOUNT_TYPES_LIVE) return;
+            if (Object.values(problems).some(Boolean)) return;
             const body: PlanBody = {
               name: f.name.trim(),
               description: f.description.trim(),
               minDeposit: toWhole(f.minDeposit)!,
               leverage: lev!,
-              commission: toWhole(f.commission)!,
+              commission: toCents(f.commission)!,
               accountType: f.accountType,
               defaultSwapFree: f.defaultSwapFree,
               // The feed is fixed once created; the backend refuses a different one on update.
@@ -270,8 +265,8 @@ function AccountTypeDialog({ open, plan, onOpenChange }: { open: boolean; plan: 
                   <Input id="leverage" type="number" min={1} step={1} inputMode="numeric" value={f.leverage} onChange={(e) => set("leverage", e.target.value)} placeholder="500" />
                 </div>
               </Field>
-              <Field label="Commission" error={err("commission")} hint="0 for no commission.">
-                <Input type="number" min={0} step={1} inputMode="numeric" value={f.commission} onChange={(e) => set("commission", e.target.value)} />
+              <Field label="Commission per lot (USD)" error={err("commission")} hint="Charged per 1.00 lot traded. 0 for none.">
+                <Input type="number" min={0} step={0.01} inputMode="decimal" value={f.commission} onChange={(e) => set("commission", e.target.value)} />
               </Field>
               <Field
                 label="Taker feed"
@@ -294,13 +289,12 @@ function AccountTypeDialog({ open, plan, onOpenChange }: { open: boolean; plan: 
             </label>
           </section>
 
-          {!ACCOUNT_TYPES_LIVE && <Note tone="warn">Preview only: saving turns on once the backend for account types is ready.</Note>}
           {error && <ErrorNote message={error} />}
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={busy || !ACCOUNT_TYPES_LIVE} title={ACCOUNT_TYPES_LIVE ? undefined : "Turns on once the backend is ready"}>
+            <Button type="submit" disabled={busy}>
               {busy ? "Saving…" : editing ? "Save changes" : "Create account type"}
             </Button>
           </DialogFooter>
