@@ -1,7 +1,7 @@
 import { api } from "../../api";
 import { EP } from "../../endpoints";
 import { MONEY_MOVED } from "../../tags";
-import type { Month, RevenueMonth, RevenueRange, Settlement } from "../../types";
+import type { Month, RerunSettlementBody, RevenueMonth, RevenueRange, Settlement } from "../../types";
 
 /** §5.7 Revenue per BDM, monthly settlements and reruns. */
 export const adminRevenueApi = api.injectEndpoints({
@@ -14,8 +14,8 @@ export const adminRevenueApi = api.injectEndpoints({
       query: (params) => ({ url: EP.admin.settlements, params: params ?? undefined }),
       providesTags: ["Settlement"],
     }),
-    /** Failed or missing past months only: 409 if already settled, 400 if the month hasn't ended. */
-    rerunSettlement: b.mutation<Settlement, { bdmId: number; month: Month }>({
+    /** Failed or missing past periods only: 409 if already settled, 400 if the period hasn't ended. */
+    rerunSettlement: b.mutation<Settlement, RerunSettlementBody>({
       query: (body) => ({ url: EP.admin.settlementRerun, method: "POST", body }),
       invalidatesTags: ["Settlement", "Revenue", ...MONEY_MOVED],
     }),

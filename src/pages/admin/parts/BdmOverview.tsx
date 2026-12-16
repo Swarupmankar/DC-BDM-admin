@@ -1,22 +1,26 @@
 import { useState } from "react";
-import { ArrowDownToLine, ArrowRightLeft, KeyRound, Pencil, Percent, Power, PowerOff } from "lucide-react";
+import { ArrowDownToLine, ArrowRightLeft, CalendarClock, KeyRound, Pencil, Percent, Power, PowerOff } from "lucide-react";
 import type { BdmDetail } from "@/api";
 import { useSetBdmPasswordMutation } from "@/api";
+import { WEEKLY_SETTLEMENT_LIVE } from "@/api/config";
 import { Badge, Card, Facts, Money, Note, Stat } from "@/components/common/bits";
 import { DataTable } from "@/components/common/DataTable";
 import { PasswordDialog } from "@/components/common/forms";
 import { Button } from "@/components/ui/button";
 import { fmtDate, fmtDateTime, monthLabel, percentText } from "@/lib/format";
-import { ActiveDialog, AdminTopupDialog, EditBdmDialog, MoveClientsDialog, ShareDialog } from "./bdmDialogs";
+import { EVERY_TEXT, dayLabel, everyRule, periodLabel } from "@/domain/money";
+import { periodNow } from "@/lib/settle";
+import { ActiveDialog, AdminTopupDialog, EditBdmDialog, MoveClientsDialog, SettleEveryDialog, ShareDialog } from "./bdmDialogs";
 import { bdmDaysLeft, daysLeftText } from "./words";
 
 /** Profile, share %, password and status of one BDM. */
 export function BdmOverview({ bdm }: { bdm: BdmDetail }) {
-  const [dialog, setDialog] = useState<null | "edit" | "share" | "password" | "active" | "move" | "topup">(null);
+  const [dialog, setDialog] = useState<null | "edit" | "share" | "every" | "password" | "active" | "move" | "topup">(null);
   const [setPassword] = useSetBdmPasswordMutation();
   const close = (o: boolean) => !o && setDialog(null);
   const daysLeft = bdmDaysLeft(bdm);
   const net = Number(bdm.thisMonth.netRevenue);
+  const now = periodNow(bdm);
 
   return (
     <div className="space-y-4">
@@ -117,6 +121,40 @@ export function BdmOverview({ bdm }: { bdm: BdmDetail }) {
       </div>
 
       <Card
+        title="Settlement"
+        description={WEEKLY_SETTLEMENT_LIVE ? "Monthly or weekly. A change counts from the 1st of next month." : "Preview: switching a BDM to weekly needs the backend's weekly runs."}
+        actions={
+          <Button size="sm" variant="outline" disabled={!WEEKLY_SETTLEMENT_LIVE} onClick={() => setDialog("every")}>
+            <CalendarClock /> Change
+          </Button>
+        }
+      >
+        <div className="p-4 sm:px-5">
+          <Facts
+            rows={[
+              ["Settled", <span key="e" className="font-semibold">{EVERY_TEXT[now.every]}</span>],
+              ["When", everyRule(now.every)],
+              [
+                "Now earning",
+                <span key="n">
+                  {periodLabel(now.period)} · settles {dayLabel(now.runDay)}
+                  {now.figures && (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      · net <Money value={now.figures.netRevenue} sign />, their share <Money value={now.figures.shareSoFar} sign />
+                    </span>
+                  )}
+                </span>,
+              ],
+              ...(bdm.settleEveryNext
+                ? [["Changing", <span key="c" className="font-semibold text-warn">{EVERY_TEXT[bdm.settleEveryNext.every]} from {monthLabel(bdm.settleEveryNext.fromMonth)}</span>] as [string, JSX.Element]]
+                : []),
+            ]}
+          />
+        </div>
+      </Card>
+
+      <Card
         title="Share %"
         description="A new % always counts from next month. Each month settles at the % in force on its first day."
         actions={
@@ -140,6 +178,7 @@ export function BdmOverview({ bdm }: { bdm: BdmDetail }) {
 
       <EditBdmDialog bdm={bdm} open={dialog === "edit"} onOpenChange={close} />
       <ShareDialog bdm={bdm} open={dialog === "share"} onOpenChange={close} />
+      <SettleEveryDialog bdm={bdm} open={dialog === "every"} onOpenChange={close} />
       <ActiveDialog bdm={bdm} open={dialog === "active"} onOpenChange={close} />
       <MoveClientsDialog bdm={bdm} open={dialog === "move"} onOpenChange={close} />
       <AdminTopupDialog bdm={bdm} open={dialog === "topup"} onOpenChange={close} />

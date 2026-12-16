@@ -13,6 +13,8 @@ import { GiveIbsDialog } from "./GiveIbsDialog";
 import { MethodCards, MethodChanges, methodChanges } from "./MethodsList";
 import { MoneyBackList } from "./MoneyBackList";
 import { FailedSettlements, SettlementsTable } from "./SettlementsTable";
+import { everyRule } from "@/domain/money";
+import { everyOf } from "@/lib/settle";
 import { TopupsList } from "./TopupsList";
 
 export function BdmTopups({ bdm }: { bdm: BdmDetail }) {
@@ -120,7 +122,7 @@ export function BdmSettlements({ bdm }: { bdm: BdmDetail }) {
   return (
     <div>
       <FailedSettlements rows={q.data?.filter((s) => s.status === "FAILED")} />
-      <Card title="Settlements" description="Run on the 1st for the month before. Each month settles once.">
+      <Card title="Settlements" description={`Settled ${everyOf(bdm) === "WEEK" ? "weekly" : "monthly"}. ${everyRule(everyOf(bdm))} Each period settles once.`}>
         <SettlementsTable rows={q.data?.filter((s) => s.status === "DONE")} loading={q.isLoading} showBdm={false} />
       </Card>
     </div>

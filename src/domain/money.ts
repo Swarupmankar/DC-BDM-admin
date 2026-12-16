@@ -95,6 +95,93 @@ export function monthLabel(month: string): string {
 
 export const DAY_MS = 86_400_000;
 export const LATE_AFTER_MS = 24 * 3_600_000;
+
+// ------------------------------------------------------------------ settlement periods
+
+/**
+ * A BDM is settled monthly or weekly. A monthly period is the whole month. A
+ * weekly period is Monday to Sunday, cut at the month's ends, so it never
+ * crosses a month: each part settles at its own month's %, and a change of
+ * schedule (which counts from the 1st) leaves no day out or settled twice.
+ * Days are "YYYY-MM-DD" in India time. A period settles at midnight IST at
+ * the start of the day after its last day.
+ */
+export type Every = "MONTH" | "WEEK";
+export interface Period {
+  start: string;
+  /** Last day, included. */
+  end: string;
+}
+
+const dayIndex = (day: string) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / DAY_MS);
+};
+const fromIndex = (n: number) => new Date(n * DAY_MS).toISOString().slice(0, 10);
+
+export function addDays(day: string, n: number): string {
+  return fromIndex(dayIndex(day) + n);
+}
+
+/** 1 = Monday … 7 = Sunday. */
+export function weekday(day: string): number {
+  return ((new Date(dayIndex(day) * DAY_MS).getUTCDay() + 6) % 7) + 1;
+}
+
+export function firstDayOf(month: string): string {
+  return `${month}-01`;
+}
+
+export function lastDayOf(month: string): string {
+  return addDays(firstDayOf(addMonths(month, 1)), -1);
+}
+
+/** The settlement period a day falls in. */
+export function periodOf(every: Every, day: string): Period {
+  const month = day.slice(0, 7);
+  const first = firstDayOf(month);
+  const last = lastDayOf(month);
+  if (every === "MONTH") return { start: first, end: last };
+  const monday = addDays(day, 1 - weekday(day));
+  const sunday = addDays(monday, 6);
+  return { start: monday < first ? first : monday, end: sunday > last ? last : sunday };
+}
+
+/** Every period of a month, in order. */
+export function periodsOf(every: Every, month: string): Period[] {
+  const out: Period[] = [];
+  for (let p = periodOf(every, firstDayOf(month)); p.start.startsWith(month); p = periodOf(every, addDays(p.end, 1))) out.push(p);
+  return out;
+}
+
+/** The day a period settles on (its run starts at 00:00 IST that day). */
+export function runDayOf(p: Period): string {
+  return addDays(p.end, 1);
+}
+
+const dayFmt = (day: string, opts: Intl.DateTimeFormatOptions) => new Date(dayIndex(day) * DAY_MS).toLocaleDateString("en-GB", { ...opts, timeZone: "UTC" });
+
+/** "Mon 21 Dec". */
+export function dayLabel(day: string): string {
+  return dayFmt(day, { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** "December 2026" for a whole month, "7–13 Dec 2026" for part of one, "1 Jan 2027" for a single day. */
+export function periodLabel(p: Period): string {
+  const month = p.start.slice(0, 7);
+  if (p.start === firstDayOf(month) && p.end === lastDayOf(month)) return monthLabel(month);
+  const tail = dayFmt(p.end, { day: "numeric", month: "short", year: "numeric" });
+  return p.start === p.end ? tail : `${Number(p.start.slice(8))}–${tail}`;
+}
+
+export const EVERY_TEXT: Record<Every, string> = { MONTH: "Monthly", WEEK: "Weekly" };
+
+/** How a schedule runs, in one line. */
+export function everyRule(every: Every): string {
+  return every === "MONTH"
+    ? "On the 1st, for the month before."
+    : "Every Monday, for Monday to Sunday. A week that crosses into a new month is split at the month end.";
+}
 export const BELOW_ZERO_DAYS = 7;
 
 /** Days left before a BDM below zero is deactivated (7 days after it went below zero). */

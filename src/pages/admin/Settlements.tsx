@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { round2 } from "@/domain/money";
 import { monthLabel } from "@/lib/format";
+import { SimpleSelect } from "@/components/common/forms";
 import { ALL, BdmSelect, FilterBar, FilterItem, idOrUndefined } from "./parts/filters";
 import { FailedSettlements, SettlementsTable } from "./parts/SettlementsTable";
 
@@ -15,9 +16,13 @@ const sum = (xs: number[]) => round2(xs.reduce((a, b) => a + b, 0));
 export default function AdminSettlements() {
   const [month, setMonth] = useState("");
   const [bdm, setBdm] = useState(ALL);
+  const [every, setEvery] = useState(ALL);
   const bdmId = idOrUndefined(bdm);
-  // The endpoint filters by month only; the BDM filter is applied here.
-  const q = useSettlementsQuery({ month: month || undefined }, { selectFromResult: (r) => ({ ...r, data: r.data?.filter((s) => bdmId === undefined || s.bdmId === bdmId) }) });
+  // The endpoint filters by month only (every period in it); the BDM and schedule filters are applied here.
+  const q = useSettlementsQuery(
+    { month: month || undefined },
+    { selectFromResult: (r) => ({ ...r, data: r.data?.filter((s) => (bdmId === undefined || s.bdmId === bdmId) && (every === ALL || (s.every ?? "MONTH") === every)) }) },
+  );
   // One list of runs: failed ones wait for a rerun above the settled ones.
   const items = (q.data ?? []).filter((s) => s.status === "DONE");
   const failed = (q.data ?? []).filter((s) => s.status === "FAILED");
@@ -25,9 +30,9 @@ export default function AdminSettlements() {
   const share = sum(items.map((s) => Number(s.share ?? 0)));
   return (
     <>
-      <PageHeader title="Settlements" description="Each BDM's monthly share of net revenue, added to or taken off their platform money." />
+      <PageHeader title="Settlements" description="Each BDM's share of net revenue, monthly or weekly, added to or taken off their platform money." />
       <Note icon={<CalendarClock className="size-4" />} className="mb-4">
-        They run by themselves on the 1st of each month for the month before, at the % in force on that month's first day. A month never settles twice. Only a failed run can be rerun.
+        They run by themselves. Monthly BDMs settle on the 1st for the month before. Weekly BDMs settle every Monday for Monday to Sunday; a week that crosses into a new month is split at the month end. Every period settles at the % in force on its month's first day, and never twice. Only a failed run can be rerun.
       </Note>
       <FilterBar>
         <FilterItem label="Month">
@@ -36,13 +41,27 @@ export default function AdminSettlements() {
         <FilterItem label="BDM">
           <BdmSelect value={bdm} onChange={setBdm} />
         </FilterItem>
-        {(month || bdm !== ALL) && (
+        <FilterItem label="Settled">
+          <SimpleSelect
+            aria-label="Settled"
+            className="sm:w-[200px]"
+            value={every}
+            onChange={setEvery}
+            options={[
+              { value: ALL, label: "Monthly and weekly" },
+              { value: "MONTH", label: "Monthly" },
+              { value: "WEEK", label: "Weekly" },
+            ]}
+          />
+        </FilterItem>
+        {(month || bdm !== ALL || every !== ALL) && (
           <Button
             variant="ghost"
             className="h-10"
             onClick={() => {
               setMonth("");
               setBdm(ALL);
+              setEvery(ALL);
             }}
           >
             Clear

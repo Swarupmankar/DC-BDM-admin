@@ -11,8 +11,8 @@ const KIND_HINT: Record<LedgerKind, string> = {
   DIRECT_CREDIT: "Added by the BDM",
   WITHDRAWAL_PAID: "BDM paid the client",
   IB_COMMISSION: "Into the IB's wallet",
-  PARTNERSHIP_PROFIT: "Monthly share",
-  PARTNERSHIP_LOSS: "Monthly share",
+  PARTNERSHIP_PROFIT: "Share settled",
+  PARTNERSHIP_LOSS: "Share settled",
   MONEY_BACK: "Paid to the BDM",
   ADMIN_CORRECTION: "Given, set or removed by the admin",
 };

@@ -5,7 +5,9 @@ import { errorMessage, useChangeMyPasswordMutation, useMeQuery } from "@/api";
 import { Badge, Card, ErrorNote, Facts, Loading, PageHeader } from "@/components/common/bits";
 import { PasswordDialog } from "@/components/common/forms";
 import { passwordChanged, useAppDispatch } from "@/store";
-import { percentText } from "@/lib/format";
+import { monthLabel, percentText } from "@/lib/format";
+import { EVERY_TEXT, everyRule } from "@/domain/money";
+import { everyOf } from "@/lib/settle";
 
 export default function BdmProfile() {
   const me = useMeQuery();
@@ -42,9 +44,11 @@ export default function BdmProfile() {
               <Facts
                 rows={[
                   ["This month", <span key="p" className="font-semibold">{percentText(me.data.percent)}</span>],
+                  ["Settled", <span key="e"><span className="font-semibold">{EVERY_TEXT[everyOf(b)]}</span> · {everyRule(everyOf(b))}</span>],
+                  ...(b.settleEveryNext ? [["Changing", `${EVERY_TEXT[b.settleEveryNext.every]} from ${monthLabel(b.settleEveryNext.fromMonth)}`] as [string, string]] : []),
                 ]}
               />
-              <p className="mt-3 text-[12.5px] text-muted-foreground">Your share of the net revenue each month. Dream Capital sets it.</p>
+              <p className="mt-3 text-[12.5px] text-muted-foreground">Your share of the net revenue each month. Dream Capital sets it and how often it's settled.</p>
             </div>
           </Card>
 

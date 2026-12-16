@@ -18,6 +18,8 @@ export const EP = {
     bdms: "/broker/bdms",
     bdm: (id: Id) => `/broker/bdms/${id}`,
     bdmShare: (id: Id) => `/broker/bdms/${id}/share`,
+    /** Weekly settlement (preview). */
+    bdmSettleEvery: (id: Id) => `/broker/bdms/${id}/settle-every`,
     bdmActive: (id: Id) => `/broker/bdms/${id}/active`,
     bdmPassword: (id: Id) => `/broker/bdms/${id}/password`,
     bdmTopups: (id: Id) => `/broker/bdms/${id}/topups`,

@@ -16,3 +16,11 @@ export const BADGE_POLL_MS = 30_000;
  * nothing and saves nothing. Set it to true once /broker/plans/* is live.
  */
 export const ACCOUNT_TYPES_LIVE = false;
+
+/**
+ * Weekly settlement: the screens are built, but the backend doesn't do it yet
+ * (BACKEND_NOTES_WEEKLY_SETTLEMENT.md). Weekly rows and periods the backend
+ * sends are always shown; while this is false the admin can't switch a BDM to
+ * weekly. Turn it on with VITE_WEEKLY_SETTLEMENT_LIVE=true in .env.local.
+ */
+export const WEEKLY_SETTLEMENT_LIVE = import.meta.env.VITE_WEEKLY_SETTLEMENT_LIVE === "true";

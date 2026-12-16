@@ -2,6 +2,10 @@
 export type Decimal = string;
 /** "YYYY-MM", India time. */
 export type Month = string;
+/** "YYYY-MM-DD", India time. */
+export type Day = string;
+/** How often a BDM's share is settled. */
+export type SettleEvery = "MONTH" | "WEEK";
 /** ISO-8601 UTC. */
 export type IsoTime = string;
 

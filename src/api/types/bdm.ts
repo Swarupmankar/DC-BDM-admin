@@ -1,4 +1,4 @@
-import type { Decimal, IsoTime, Month } from "./common";
+import type { Day, Decimal, IsoTime, Month, SettleEvery } from "./common";
 
 /** §10 BDM object. */
 export interface Bdm {
@@ -24,6 +24,27 @@ export interface BdmListItem extends Bdm {
   clientCount: number;
   /** This month's net revenue. */
   monthResult: Decimal;
+  /** Weekly settlement (preview): missing means monthly. */
+  settleEvery?: SettleEvery;
+}
+
+/**
+ * Weekly settlement (preview). The period being earned now: the whole month
+ * for a monthly BDM; Monday to Sunday for a weekly one, cut at the month's ends.
+ */
+export interface PeriodNow {
+  every: SettleEvery;
+  start: Day;
+  /** Last day, included. */
+  end: Day;
+  netRevenue: Decimal;
+  shareSoFar: Decimal;
+}
+
+/** A schedule change that counts from the 1st of `fromMonth`. */
+export interface SettleEveryNext {
+  every: SettleEvery;
+  fromMonth: Month;
 }
 
 export interface ShareHistoryRow {
@@ -39,6 +60,10 @@ export interface BdmDetail extends Bdm {
   shareHistory: ShareHistoryRow[];
   clientCount: number;
   thisMonth: { month: Month; netRevenue: Decimal; shareSoFar: Decimal };
+  /** Weekly settlement (preview): missing means monthly. */
+  settleEvery?: SettleEvery;
+  settleEveryNext?: SettleEveryNext | null;
+  thisPeriod?: PeriodNow;
 }
 
 export interface CreateBdmBody {
@@ -49,6 +74,8 @@ export interface CreateBdmBody {
   password: string;
   mustChange?: boolean;
   percent?: number;
+  /** Weekly settlement (preview). Left out means monthly. */
+  settleEvery?: SettleEvery;
 }
 
 export type UpdateBdmBody = Partial<Pick<Bdm, "name" | "username" | "email">> & { phone?: string };
@@ -57,6 +84,12 @@ export type SetBdmActiveBody = { active: false; reason: string } | { active: tru
 
 export interface ShareResult {
   percent: Decimal | number;
+  fromMonth: Month;
+  setAt: IsoTime;
+}
+
+export interface SettleEveryResult {
+  every: SettleEvery;
   fromMonth: Month;
   setAt: IsoTime;
 }
@@ -116,6 +149,10 @@ export interface BdmMe {
   waitingRequests: number;
   lateRequests: number;
   thisMonth: { month: Month; netRevenue: Decimal; shareSoFar: Decimal };
+  /** Weekly settlement (preview): missing means monthly. */
+  settleEvery?: SettleEvery;
+  settleEveryNext?: SettleEveryNext | null;
+  thisPeriod?: PeriodNow;
   /** The rupee rate the main admin set (rupees per $1), the same for every BDM; null until set. */
   fxRate: number | null;
   fxRateSetAt: IsoTime | null;

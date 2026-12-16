@@ -2,8 +2,9 @@ import { useEffect, useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Copy, RefreshCw, UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import type { Bdm, Decimal } from "@/api";
-import { useAddCorrectionMutation, useAdminRecordTopupMutation, useBdmQuery, useBdmsQuery, useClientsQuery, useCreateBdmMutation, useDefaultShareQuery, useMoveClientsMutation, useRequestsQuery, useSetBdmActiveMutation, useSetShareMutation, useUpdateBdmMutation } from "@/api";
+import type { Bdm, Decimal, SettleEvery, SettleEveryNext } from "@/api";
+import { useAddCorrectionMutation, useAdminRecordTopupMutation, useBdmQuery, useBdmsQuery, useClientsQuery, useCreateBdmMutation, useDefaultShareQuery, useMoveClientsMutation, useRequestsQuery, useSetBdmActiveMutation, useSetSettleEveryMutation, useSetShareMutation, useUpdateBdmMutation } from "@/api";
+import { WEEKLY_SETTLEMENT_LIVE } from "@/api/config";
 import { ErrorNote, Money, Note } from "@/components/common/bits";
 import { ConfirmDialog, Field, SimpleSelect, TextDialog, useRun } from "@/components/common/forms";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { addMonths, generatePassword, monthLabel, monthOf, passwordProblem, round2 } from "@/domain/money";
+import { EVERY_TEXT, addMonths, everyRule, generatePassword, monthLabel, monthOf, passwordProblem, round2 } from "@/domain/money";
+import { everyOf } from "@/lib/settle";
 import { bdmLabel, fmtUsd } from "@/lib/format";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -117,6 +119,7 @@ export function AddBdmDialog({ open, onOpenChange }: { open: boolean; onOpenChan
   const [percent, setPercent] = useState("");
   const [pw, setPw] = useState("");
   const [mustChange, setMustChange] = useState(true);
+  const [every, setEvery] = useState<SettleEvery>("MONTH");
   const [created, setCreated] = useState<{ id: number; name: string } | null>(null);
   const fid = useId();
 
@@ -132,6 +135,7 @@ export function AddBdmDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     setPercent("");
     setPw("");
     setMustChange(true);
+    setEvery("MONTH");
     setCreated(null);
     setError(null);
   };
@@ -203,7 +207,7 @@ export function AddBdmDialog({ open, onOpenChange }: { open: boolean; onOpenChan
               e.preventDefault();
               setTouched(true);
               if (!ok) return;
-              const out = await run(() => create({ name: name.trim(), username: username.trim(), email: email.trim(), phone: phone.trim() || undefined, password: pw, mustChange, percent: round2(pct) }).unwrap());
+              const out = await run(() => create({ name: name.trim(), username: username.trim(), email: email.trim(), phone: phone.trim() || undefined, password: pw, mustChange, percent: round2(pct), ...(WEEKLY_SETTLEMENT_LIVE ? { settleEvery: every } : {}) }).unwrap());
               if (out) setCreated({ id: out.id, name: name.trim() });
             }}
           >
@@ -226,6 +230,19 @@ export function AddBdmDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                 <Input id={`${fid}-phone`} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
               </Field>
             </div>
+            {WEEKLY_SETTLEMENT_LIVE && (
+              <Field label="Settled" hint={everyRule(every)} htmlFor={`${fid}-every`}>
+                <SimpleSelect
+                  id={`${fid}-every`}
+                  value={every}
+                  onChange={(v) => setEvery(v as SettleEvery)}
+                  options={[
+                    { value: "MONTH", label: "Monthly" },
+                    { value: "WEEK", label: "Weekly" },
+                  ]}
+                />
+              </Field>
+            )}
             <Field label="Password" hint="Use Make one. It's shown once after adding." error={show("pw")} htmlFor={`${fid}-pw`}>
               <div className="flex gap-2">
                 <Input id={`${fid}-pw`} value={pw} readOnly placeholder="Press Make one" className="font-mono" />
@@ -360,6 +377,86 @@ export function ShareDialog({ bdm, open, onOpenChange }: { bdm: BdmLike; open: b
             </Button>
             <Button type="submit" disabled={busy || !valid}>
               {busy ? "Saving…" : "Save"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Weekly settlement (preview): settle a BDM monthly or weekly. Like a new %,
+ * the change counts from the 1st of next month, so no day is left out or
+ * settled twice. Choosing the current schedule again cancels a waiting change.
+ */
+export function SettleEveryDialog({
+  bdm,
+  open,
+  onOpenChange,
+}: {
+  bdm: BdmLike & { settleEvery?: SettleEvery; settleEveryNext?: SettleEveryNext | null };
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
+  const [save] = useSetSettleEveryMutation();
+  const { busy, error, setError, run } = useRun();
+  const now = everyOf(bdm);
+  const waiting = bdm.settleEveryNext ?? null;
+  const [pick, setPick] = useState<SettleEvery>(now);
+  const next = addMonths(monthOf(Date.now()), 1);
+  useEffect(() => {
+    if (open) setPick(waiting?.every ?? now);
+  }, [open, now, waiting?.every]);
+  const unchanged = pick === (waiting?.every ?? now);
+  const cancels = !!waiting && pick === now;
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) setError(null);
+        onOpenChange(o);
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>How often is {bdm.name} settled?</DialogTitle>
+          <DialogDescription>
+            A change counts from {monthLabel(next)}. {monthLabel(monthOf(Date.now()))} stays {EVERY_TEXT[now].toLowerCase()}.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const done = cancels ? `Change cancelled: stays ${EVERY_TEXT[now].toLowerCase()}` : `Saved: ${EVERY_TEXT[pick].toLowerCase()} from ${monthLabel(next)}`;
+            const out = await run(() => save({ id: bdm.id, every: pick }).unwrap().then(() => true), done);
+            if (out) onOpenChange(false);
+          }}
+        >
+          <div role="radiogroup" aria-label="Settled" className="space-y-2">
+            {(["MONTH", "WEEK"] as const).map((e) => (
+              <label key={e} className={`flex cursor-pointer gap-3 rounded-lg border p-3 text-[13px] ${pick === e ? "border-primary bg-primary/5" : ""}`}>
+                <input type="radio" name="every" className="mt-0.5 accent-primary" checked={pick === e} onChange={() => setPick(e)} />
+                <span>
+                  <span className="font-semibold">{EVERY_TEXT[e]}</span>
+                  {e === now && <span className="text-muted-foreground"> (now)</span>}
+                  <span className="mt-0.5 block text-muted-foreground">{everyRule(e)}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {pick === "WEEK" && now === "MONTH" && !cancels && (
+            <Note tone="warn">A losing week is taken off platform money that Monday, even if the month ends in profit. Each part of a split week settles at its own month's %.</Note>
+          )}
+          {cancels && <Note>This cancels the change to {EVERY_TEXT[waiting!.every].toLowerCase()} from {monthLabel(waiting!.fromMonth)}.</Note>}
+          {error && <ErrorNote message={error} />}
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={busy || unchanged}>
+              {busy ? "Saving…" : cancels ? "Cancel the change" : "Save"}
             </Button>
           </DialogFooter>
         </form>

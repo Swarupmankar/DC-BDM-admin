@@ -10,6 +10,8 @@ import type {
   MoveClientsResult,
   SetBdmActiveBody,
   SetPasswordBody,
+  SettleEvery,
+  SettleEveryResult,
   ShareResult,
   UpdateBdmBody,
 } from "../../types";
@@ -31,6 +33,11 @@ export const adminBdmsApi = api.injectEndpoints({
     setShare: b.mutation<ShareResult, { id: number; percent: number }>({
       query: ({ id, percent }) => ({ url: EP.admin.bdmShare(id), method: "PUT", body: { percent } }),
       invalidatesTags: ["Bdm", "Revenue", "Audit"],
+    }),
+    /** Weekly settlement (preview). Counts from next month, like a new %. */
+    setSettleEvery: b.mutation<SettleEveryResult, { id: number; every: SettleEvery }>({
+      query: ({ id, every }) => ({ url: EP.admin.bdmSettleEvery(id), method: "PUT", body: { every } }),
+      invalidatesTags: ["Bdm", "Revenue", "Settlement", "Audit"],
     }),
     setBdmActive: b.mutation<Bdm, { id: number } & SetBdmActiveBody>({
       query: ({ id, ...body }) => ({ url: EP.admin.bdmActive(id), method: "POST", body }),
@@ -55,6 +62,7 @@ export const {
   useCreateBdmMutation,
   useUpdateBdmMutation,
   useSetShareMutation,
+  useSetSettleEveryMutation,
   useSetBdmActiveMutation,
   useSetBdmPasswordMutation,
   useMoveClientsMutation,

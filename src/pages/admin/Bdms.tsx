@@ -66,6 +66,7 @@ export default function AdminBdms() {
                 cell: (b) => (
                   <div>
                     <span className="num font-medium">{percentText(b.percent)}</span>
+                    <div className="text-[11.5px] text-muted-foreground">Settled {b.settleEvery === "WEEK" ? "weekly" : "monthly"}</div>
                   </div>
                 ),
               },

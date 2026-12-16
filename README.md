@@ -28,6 +28,7 @@ The sample-data build that came before this is in `backup-before-live-api-2026-1
 ## Not connected yet
 
 - **Account types** (main admin menu, tagged "Preview"): the screens are built to match the Movement Markets admin (`/broker/plans/*`), but this backend doesn't have them yet. While `ACCOUNT_TYPES_LIVE` in `src/api/config.ts` is `false`, the page shows a notice, loads nothing and saves nothing. Set it to `true` when the backend is ready.
+- **Weekly settlement** (preview): each BDM can be settled monthly or weekly (Monday to Sunday, cut at month ends). Weekly rows and periods the backend sends are always shown; the admin's "Change" button and the "Settled" choice when adding a BDM stay off until `VITE_WEEKLY_SETTLEMENT_LIVE=true` is set in `.env.local`. See `BACKEND_NOTES_WEEKLY_SETTLEMENT.md` for what the backend needs.
 
 ## The API layer (`src/api/`)
 

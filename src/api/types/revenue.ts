@@ -1,4 +1,4 @@
-import type { Decimal, IsoTime, Month } from "./common";
+import type { Day, Decimal, IsoTime, Month, SettleEvery } from "./common";
 
 /** §10 revenue month. `netRevenue` is positive when clients lost. */
 export interface RevenueMonth {
@@ -23,11 +23,20 @@ export interface RevenueRange {
   to?: Month;
 }
 
-/** §10 settlement. A FAILED month has `error` set and can be rerun. */
+/**
+ * §10 settlement. A FAILED one has `error` set and can be rerun.
+ * Weekly settlement (preview) adds `every`, `periodStart` and `periodEnd`;
+ * without them a row is a whole month.
+ */
 export interface Settlement {
   id: number;
   bdmId: number;
+  /** The month the period is in. A weekly period never crosses a month. */
   month: Month;
+  every?: SettleEvery;
+  periodStart?: Day;
+  /** Last day, included. */
+  periodEnd?: Day;
   clientsPnl: Decimal;
   swap: Decimal;
   commission: Decimal;
@@ -38,4 +47,11 @@ export interface Settlement {
   status: "DONE" | "FAILED";
   error: string | null;
   ranAt: IsoTime;
+}
+
+/** Rerun a failed or missing period. A weekly period also sends its first day. */
+export interface RerunSettlementBody {
+  bdmId: number;
+  month: Month;
+  periodStart?: Day;
 }

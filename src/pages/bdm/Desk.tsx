@@ -4,6 +4,8 @@ import { errorMessage, useMeQuery, useMyMoneyBackQuery, useMyTopupsQuery } from 
 import { BADGE_POLL_MS } from "@/api/config";
 import { Badge, Card, Empty, ErrorNote, Loading, Money, PageHeader, Stat } from "@/components/common/bits";
 import { PAY_KIND, fmtDateTime, monthLabel, percentText } from "@/lib/format";
+import { dayLabel, periodLabel } from "@/domain/money";
+import { periodNow } from "@/lib/settle";
 import { BelowZeroNote } from "./parts/bits";
 
 export default function BdmDesk() {
@@ -18,13 +20,18 @@ export default function BdmDesk() {
   const pendingTopups = topups.data ?? [];
   const pendingBack = moneyBack.data ?? [];
   const left = Number(d.balance);
-  const net = Number(d.thisMonth.netRevenue);
-  const share = Number(d.thisMonth.shareSoFar);
+  // A weekly BDM sees this week; a monthly one (or a weekly one the backend sent no week for) this month.
+  const now = periodNow(d);
+  const weekly = now.every === "WEEK" && now.figures !== null;
+  const shown = weekly ? now.figures! : d.thisMonth;
+  const shownLabel = weekly ? periodLabel(now.period) : monthLabel(d.thisMonth.month);
+  const net = Number(shown.netRevenue);
+  const share = Number(shown.shareSoFar);
 
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={`Hello, ${d.name.split(" ")[0]}`} title="My desk" description="Your platform money, requests waiting for you, and this month so far." />
+      <PageHeader eyebrow={`Hello, ${d.name.split(" ")[0]}`} title="My desk" description={`Your platform money, requests waiting for you, and this ${weekly ? "week" : "month"} so far.`} />
 
       <BelowZeroNote left={d.balance} daysLeft={d.daysLeftToTopUp} />
 
@@ -44,17 +51,17 @@ export default function BdmDesk() {
           onClick={() => navigate("/bdm/requests")}
         />
         <Stat
-          label={`Net result, ${monthLabel(d.thisMonth.month)}`}
-          value={<Money value={d.thisMonth.netRevenue} sign />}
+          label={`Net result, ${shownLabel}`}
+          value={<Money value={shown.netRevenue} sign />}
           tone={net > 0 ? "pos" : net < 0 ? "neg" : "default"}
           hint="Clients' losses − wins, after commission and swap"
           onClick={() => navigate("/bdm/revenue")}
         />
         <Stat
           label={`Your share so far (${percentText(d.percent)})`}
-          value={<Money value={d.thisMonth.shareSoFar} sign />}
+          value={<Money value={shown.shareSoFar} sign />}
           tone={share > 0 ? "pos" : share < 0 ? "neg" : "default"}
-          hint="Settled into platform money on the 1st"
+          hint={weekly ? `Settled into platform money on ${dayLabel(now.runDay)}` : "Settled into platform money on the 1st"}
           onClick={() => navigate("/bdm/revenue")}
         />
         <Stat
