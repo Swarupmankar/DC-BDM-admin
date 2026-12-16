@@ -14,7 +14,7 @@ const KIND_HINT: Record<LedgerKind, string> = {
   PARTNERSHIP_PROFIT: "Monthly share",
   PARTNERSHIP_LOSS: "Monthly share",
   MONEY_BACK: "Paid to the BDM",
-  ADMIN_CORRECTION: "With a reason",
+  ADMIN_CORRECTION: "Given, set or removed by the admin",
 };
 
 /** A BDM's platform money ledger: every line with date, kind, client, reference and balance after. */

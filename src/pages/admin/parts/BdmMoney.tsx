@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDownToLine, CheckCircle2, PlusCircle, XCircle } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, Equal, MinusCircle, PlusCircle, XCircle } from "lucide-react";
 import type { BdmDetail, LedgerKind } from "@/api";
 import { useBdmCheckQuery, useBdmLedgerQuery } from "@/api";
 import { errorMessage } from "@/api";
@@ -10,19 +10,19 @@ import { LedgerTable } from "@/components/shared/LedgerTable";
 import { Button } from "@/components/ui/button";
 import { LEDGER_KIND } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { AdminTopupDialog, CorrectionDialog } from "./bdmDialogs";
+import { AdminMoneyDialog, AdminTopupDialog, type MoneyMode } from "./bdmDialogs";
 import { ALL, DateInput, FilterBar, FilterItem } from "./filters";
 import { bdmDaysLeft, daysLeftText } from "./words";
 
 const LIMIT = 25;
 
-/** The BDM's platform money: what's left, every ledger line, and admin corrections. */
+/** The BDM's platform money: what's left, every ledger line, and the admin's give / set / remove. */
 export function BdmMoney({ bdm }: { bdm: BdmDetail }) {
   const [page, setPage] = useState(1);
   const [kind, setKind] = useState(ALL);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [correcting, setCorrecting] = useState(false);
+  const [moneyMode, setMoneyMode] = useState<MoneyMode | null>(null);
   const [toppingUp, setToppingUp] = useState(false);
   const q = useBdmLedgerQuery({ id: bdm.id, page, limit: LIMIT, kind: kind === ALL ? undefined : (kind as LedgerKind), from: from || undefined, to: to || undefined });
   const reset = (fn: (v: string) => void) => (v: string) => {
@@ -42,8 +42,14 @@ export function BdmMoney({ bdm }: { bdm: BdmDetail }) {
             <Button size="sm" variant="outline" onClick={() => setToppingUp(true)} title="Money Dream Capital already received from this BDM">
               <ArrowDownToLine /> Record a top-up
             </Button>
-            <Button size="sm" onClick={() => setCorrecting(true)}>
-              <PlusCircle /> Add admin correction
+            <Button size="sm" onClick={() => setMoneyMode("GIVE")}>
+              <PlusCircle /> Give money
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setMoneyMode("SET")}>
+              <Equal /> Set balance
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setMoneyMode("REMOVE")}>
+              <MinusCircle /> Remove money
             </Button>
           </>
         }
@@ -64,7 +70,7 @@ export function BdmMoney({ bdm }: { bdm: BdmDetail }) {
         {q.error ? <ErrorNote message={errorMessage(q.error)} className="m-4" /> : <LedgerTable rows={q.data?.results} loading={q.isFetching && !q.data} />}
         {q.data && <Pager page={q.data.page} limit={q.data.limit} total={q.data.total} onPage={setPage} />}
       </Card>
-      <CorrectionDialog bdm={bdm} open={correcting} onOpenChange={setCorrecting} />
+      <AdminMoneyDialog bdm={bdm} mode={moneyMode ?? "GIVE"} open={moneyMode !== null} onOpenChange={(o) => !o && setMoneyMode(null)} />
       <AdminTopupDialog bdm={bdm} open={toppingUp} onOpenChange={setToppingUp} />
     </div>
   );
@@ -106,7 +112,7 @@ export function BdmCheck({ bdm }: { bdm: BdmDetail }) {
             <div className="eyebrow mb-1">In and out</div>
             <Line label="Top-ups confirmed" value={c.right.topups} />
             <Line label="Money back paid" value={c.right.moneyBack} op="+" />
-            <Line label="Admin corrections" value={c.right.adminCorrections} op="+" />
+            <Line label="Admin changes (give, set, remove)" value={c.right.adminCorrections} op="+" />
             <Line label="Partnership settled" value={c.right.partnershipSettled} op="+" />
             <Line label="Clients' trading result" value={c.right.clientsTradingResult} op="+" />
             <Line label="Balances moved in" value={c.right.balancesMovedIn} op="+" />
