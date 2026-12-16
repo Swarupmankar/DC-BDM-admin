@@ -11,13 +11,6 @@ export const CACHE_SECONDS = 60;
 export const BADGE_POLL_MS = 30_000;
 
 /**
- * Account types (admin menu): the screens are built, but the backend for them
- * isn't ready yet. While this is false the page shows a "Preview" notice, loads
- * nothing and saves nothing. Set it to true once /broker/plans/* is live.
- */
-export const ACCOUNT_TYPES_LIVE = false;
-
-/**
  * Weekly settlement: the screens are built, but the backend doesn't do it yet
  * (BACKEND_NOTES_WEEKLY_SETTLEMENT.md). Weekly rows and periods the backend
  * sends are always shown; while this is false the admin can't switch a BDM to

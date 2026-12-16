@@ -27,6 +27,11 @@ export const adminAccountTypesApi = api.injectEndpoints({
     }),
     deleteAccountType: b.mutation<{ message: string }, number>({
       query: (id) => ({ url: EP.admin.planDelete(id), method: "DELETE" }),
+      // Trading accounts open on it block the delete; the server only says "Invalid reference relationship".
+      transformErrorResponse: (e) =>
+        e.status === 400 && /reference relationship/i.test(String((e.data as { message?: string } | undefined)?.message))
+          ? { ...e, data: { message: "Trading accounts are open on this type, so it can't be deleted. Deactivate it instead: no new accounts can be opened on it." } }
+          : e,
       invalidatesTags: ["Plan", "Meta", "Audit"],
     }),
   }),

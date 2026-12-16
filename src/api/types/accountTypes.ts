@@ -1,4 +1,4 @@
-import type { IsoTime } from "./common";
+import type { Decimal, IsoTime } from "./common";
 
 /** REAL or DEMO: which kind of trading account may be opened on a type. */
 export type AccountKind = "REAL" | "DEMO";
@@ -11,7 +11,8 @@ export interface BrokerPlan {
   description: string;
   minDeposit: number;
   leverage: number;
-  commission: number;
+  /** Per 1.00 lot, in USD, up to 2 decimals ("3.5"). */
+  commission: Decimal;
   /** The Taker Feed this type's traders are priced on. Set on create, fixed after. */
   takerFeed: string;
   /** A copy of takerFeed made by the backend; it is what the trading JWT carries. */
