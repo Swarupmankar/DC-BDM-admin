@@ -505,7 +505,8 @@ const MODE_WORDS: Record<MoneyMode, { title: string; button: string; busy: strin
  * The admin gives, sets or removes a BDM's platform money, with a reason.
  * Every change is an admin correction on the backend, so it lands in the
  * BDM's ledger (with the reason and "by Admin") and in the audit log.
- * "Set" sends the difference from the balance read just now.
+ * "Set" sends the difference from the balance read just now, plus that balance,
+ * so the backend refuses it (409) if the balance moved in between.
  */
 export function AdminMoneyDialog({ bdm, mode: initial, open, onOpenChange }: { bdm: BdmLike; mode: MoneyMode; open: boolean; onOpenChange: (o: boolean) => void }) {
   const [add] = useAddCorrectionMutation();
@@ -556,8 +557,10 @@ export function AdminMoneyDialog({ bdm, mode: initial, open, onOpenChange }: { b
             if (!ready) return;
             const why = reason.trim();
             const note = mode === "SET" ? `Set balance to ${fmtUsd(after)} (was ${fmtUsd(now)}): ${why}` : why;
-            const out = await run(() => add({ id: bdm.id, direction: delta > 0 ? "CREDIT" : "DEBIT", amountUsd: Math.abs(delta), reason: note }).unwrap(), words.done);
+            const out = await run(() => add({ id: bdm.id, direction: delta > 0 ? "CREDIT" : "DEBIT", amountUsd: Math.abs(delta), reason: note, ...(mode === "SET" && { expectedBalanceUsd: now }) }).unwrap(), words.done);
             if (out) close(false);
+            // Balance moved meanwhile (409 BALANCE_CHANGED): show the real figure so the admin can retry.
+            else fresh.refetch();
           }}
         >
           <Field label="What to do">

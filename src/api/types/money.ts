@@ -103,6 +103,8 @@ export interface CorrectionBody {
   direction: "CREDIT" | "DEBIT";
   amountUsd: number;
   reason: string;
+  /** "Set balance" only: the balance the admin saw; 409 BALANCE_CHANGED if it moved since. */
+  expectedBalanceUsd?: number;
 }
 
 export interface StatusFilter<S> extends PageParams {
