@@ -560,12 +560,13 @@ Returns 201:
 
 **`POST /broker/bdm/clients/:userId/trading-accounts`**
 ```json
-{ "accountTypeId": 3, "nickname": "Main", "tradingPassword": "optional" }
+{ "accountTypeId": 3, "nickname": "Main", "tradingPassword": "..." }
 ```
 - Real or demo, according to the account type.
 - Leverage comes from the account type; a `leverage` field is ignored.
-- `tradingPassword` is optional. The terminal opens by hand-off, so one is made up if left out.
-- Returns 201, the same body as the existing `POST /users/trading/create-account`.
+- `tradingPassword` is required, 8–50 characters. The BDM sets it; the server no longer makes one up.
+- `nickname` is optional, at most 30 characters.
+- Returns 201, the same body as the existing `POST /users/trading/create-account`: the account, with its `id` and `tradingUsername` (the login ID).
 
 **`PUT /broker/bdm/clients/:userId/referrer`** `{ "referrer": { "type": "CLIENT", "id": 8 } }` returns `{ type, id, since }`. Commission already paid stays with the old referrer.
 

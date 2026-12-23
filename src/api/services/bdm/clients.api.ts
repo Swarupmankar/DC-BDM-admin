@@ -1,6 +1,6 @@
 import { api } from "../../api";
 import { EP } from "../../endpoints";
-import type { ClientFilters, ClientRow, CreateClientBody, CreatedClient, OpenAccountBody, Paged, ReferrerInput, SetPasswordBody, SetReferrerResult } from "../../types";
+import type { ClientFilters, ClientRow, ClientTradingAccount, CreateClientBody, CreatedClient, OpenAccountBody, Paged, ReferrerInput, SetPasswordBody, SetReferrerResult } from "../../types";
 
 /** §6.5 The BDM's clients. */
 export const bdmClientsApi = api.injectEndpoints({
@@ -14,7 +14,7 @@ export const bdmClientsApi = api.injectEndpoints({
       invalidatesTags: ["Client", "Ib", "Audit"],
     }),
     /** Leverage comes from the account type. */
-    openAccount: b.mutation<unknown, { userId: number } & OpenAccountBody>({
+    openAccount: b.mutation<Pick<ClientTradingAccount, "id" | "tradingUsername">, { userId: number } & OpenAccountBody>({
       query: ({ userId, ...body }) => ({ url: EP.bdm.clientTradingAccounts(userId), method: "POST", body }),
       invalidatesTags: ["Client"],
     }),

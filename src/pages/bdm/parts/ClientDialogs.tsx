@@ -128,8 +128,8 @@ export function OpenAccountDialog({ client, onOpenChange }: { client: ClientRow 
   const [picked, setPicked] = useState<string | null>(null);
   const [nickname, setNickname] = useState("");
   const [password, setPassword] = useState(generatePassword);
-  // Set once the account is open: its type, and the accounts the client had before it.
-  const [opened, setOpened] = useState<{ typeName: string; before: number[] } | null>(null);
+  // Set once the account is open.
+  const [opened, setOpened] = useState<{ typeName: string; login: string } | null>(null);
   const close = () => {
     if (busy) return; // The result, with the password, is still to come.
     setPicked(null);
@@ -143,9 +143,7 @@ export function OpenAccountDialog({ client, onOpenChange }: { client: ClientRow 
   const type = picked ?? (types[0] ? String(types[0].id) : "");
   const chosen = types.find((t) => String(t.id) === type);
   const pwProblem = passwordProblem(password);
-  // The client list reloads after opening; the new account is the newest one that wasn't there before.
-  const account = opened ? client?.tradingAccounts.filter((a) => !opened.before.includes(a.id)).sort((a, b) => b.id - a.id)[0] : undefined;
-  const message = opened ? `Your trading account is ready.\nAccount type: ${opened.typeName}\nLogin ID: ${account?.tradingUsername ?? "loading…"}\nPassword: ${password}` : "";
+  const message = opened ? `Your trading account is ready.\nAccount type: ${opened.typeName}\nLogin ID: ${opened.login}\nPassword: ${password}` : "";
   return (
     <Dialog open={!!client} onOpenChange={(o) => !o && close()}>
       {/* Once open, a stray click outside must not lose the password: it can't be shown again. */}
@@ -157,14 +155,12 @@ export function OpenAccountDialog({ client, onOpenChange }: { client: ClientRow 
         {opened ? (
           <div className="space-y-4">
             <pre className="whitespace-pre-wrap rounded-lg border bg-muted px-3 py-2.5 font-mono text-[13px] [overflow-wrap:anywhere]">{message}</pre>
-            {!account && <Note>Getting the login ID. If it doesn't appear, copy the password above and find the login in the client's account list.</Note>}
             <DialogFooter className="gap-2">
               <Button type="button" variant="outline" onClick={close}>
                 Done
               </Button>
               <Button
                 type="button"
-                disabled={!account}
                 onClick={() => {
                   navigator.clipboard?.writeText(message).then(
                     () => toast.success("Copied"),
@@ -182,20 +178,20 @@ export function OpenAccountDialog({ client, onOpenChange }: { client: ClientRow 
           onSubmit={async (e) => {
             e.preventDefault();
             if (!client || !chosen) return;
-            const next = { typeName: `${chosen.name}${chosen.accountType === "DEMO" ? " (demo)" : " (real)"}`, before: client.tradingAccounts.map((a) => a.id) };
-            const res = await run(() => openAccount({ userId: client.id, accountTypeId: Number(type), nickname: nickname.trim() || undefined, tradingPassword: password }).unwrap().then(() => true), "Account opened");
-            if (res) setOpened(next);
+            const typeName = `${chosen.name}${chosen.accountType === "DEMO" ? " (demo)" : " (real)"}`;
+            const res = await run(() => openAccount({ userId: client.id, accountTypeId: Number(type), nickname: nickname.trim() || undefined, tradingPassword: password }).unwrap(), "Account opened");
+            if (res) setOpened({ typeName, login: res.tradingUsername });
           }}
         >
           <Field label="Account type" hint={chosen ? `Leverage 1:${chosen.leverage}, set by the account type.` : undefined}>
             <SimpleSelect value={type} onChange={setPicked} aria-label="Account type" options={types.map((t) => ({ value: String(t.id), label: `${t.name}${t.accountType === "DEMO" ? " (demo)" : " (real)"}` }))} />
           </Field>
           <Field label="Nickname (optional)" htmlFor="oa-nick">
-            <Input id="oa-nick" value={nickname} onChange={(e) => setNickname(e.target.value)} />
+            <Input id="oa-nick" maxLength={30} value={nickname} onChange={(e) => setNickname(e.target.value)} />
           </Field>
           <Field label="Trading password" htmlFor="oa-pw" error={pwProblem} hint="Keep this one or type your own. You can copy it with the login ID after the account opens.">
             <div className="flex gap-2">
-              <Input id="oa-pw" value={password} onChange={(e) => setPassword(e.target.value)} className="font-mono" spellCheck={false} autoComplete="off" />
+              <Input id="oa-pw" maxLength={50} value={password} onChange={(e) => setPassword(e.target.value)} className="font-mono" spellCheck={false} autoComplete="off" />
               <Button type="button" variant="outline" onClick={() => setPassword(generatePassword())} aria-label="Make a new trading password">
                 <RefreshCw />
               </Button>

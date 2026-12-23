@@ -66,7 +66,8 @@ export interface CreatedClient {
 export interface OpenAccountBody {
   accountTypeId: number;
   nickname?: string;
-  tradingPassword?: string;
+  /** 8–50 characters. */
+  tradingPassword: string;
 }
 
 export interface SetReferrerResult {
