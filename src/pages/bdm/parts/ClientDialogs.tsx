@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Copy, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAddClientMutation, useCreditMutation, useMetaQuery, useMyClientsQuery, useMyIbsQuery, useOpenAccountMutation, useSetReferrerMutation } from "@/api";
 import type { ClientRow } from "@/api";
+import { errorMessage } from "@/api/errors";
 import { ErrorNote, Money, Note } from "@/components/common/bits";
 import { Field, SimpleSelect, useRun } from "@/components/common/forms";
 import { generatePassword, passwordProblem, round2 } from "@/domain/money";
@@ -119,34 +121,70 @@ export function AddClientDialog({ open, onOpenChange, onAdded }: { open: boolean
 
 /** Open a real or demo trading account. Leverage comes from the account type. Demo accounts never touch platform money or revenue. */
 export function OpenAccountDialog({ client, onOpenChange }: { client: ClientRow | null; onOpenChange: (o: boolean) => void }) {
-  const meta = useMetaQuery(undefined, { skip: !client });
+  // Refetch on open: the main admin may have changed the account types since they were cached.
+  const meta = useMetaQuery(undefined, { skip: !client, refetchOnMountOrArgChange: true });
   const [openAccount] = useOpenAccountMutation();
   const { busy, error, run, setError } = useRun();
   const [picked, setPicked] = useState<string | null>(null);
   const [nickname, setNickname] = useState("");
+  const [password, setPassword] = useState(generatePassword);
+  // Set once the account is open: its type, and the accounts the client had before it.
+  const [opened, setOpened] = useState<{ typeName: string; before: number[] } | null>(null);
   const close = () => {
+    if (busy) return; // The result, with the password, is still to come.
     setPicked(null);
     setNickname("");
+    setPassword(generatePassword());
+    setOpened(null);
     setError(null);
     onOpenChange(false);
   };
   const types = meta.data?.accountTypes ?? [];
   const type = picked ?? (types[0] ? String(types[0].id) : "");
   const chosen = types.find((t) => String(t.id) === type);
+  const pwProblem = passwordProblem(password);
+  // The client list reloads after opening; the new account is the newest one that wasn't there before.
+  const account = opened ? client?.tradingAccounts.filter((a) => !opened.before.includes(a.id)).sort((a, b) => b.id - a.id)[0] : undefined;
+  const message = opened ? `Your trading account is ready.\nAccount type: ${opened.typeName}\nLogin ID: ${account?.tradingUsername ?? "loading…"}\nPassword: ${password}` : "";
   return (
     <Dialog open={!!client} onOpenChange={(o) => !o && close()}>
-      <DialogContent>
+      {/* Once open, a stray click outside must not lose the password: it can't be shown again. */}
+      <DialogContent onInteractOutside={(e) => opened && e.preventDefault()}>
         <DialogHeader>
-          <DialogTitle>Open a trading account for {client ? fullName(client) : ""}</DialogTitle>
-          <DialogDescription>The account shows in their portal and the web terminal straight away.</DialogDescription>
+          <DialogTitle>{opened ? "Trading account opened" : `Open a trading account for ${client ? fullName(client) : ""}`}</DialogTitle>
+          <DialogDescription>{opened ? `Send these details to ${client ? fullName(client) : "the client"}. Copy them now: the password isn't shown again.` : "The account shows in their portal and the web terminal straight away."}</DialogDescription>
         </DialogHeader>
+        {opened ? (
+          <div className="space-y-4">
+            <pre className="whitespace-pre-wrap rounded-lg border bg-muted px-3 py-2.5 font-mono text-[13px] [overflow-wrap:anywhere]">{message}</pre>
+            {!account && <Note>Getting the login ID. If it doesn't appear, copy the password above and find the login in the client's account list.</Note>}
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="outline" onClick={close}>
+                Done
+              </Button>
+              <Button
+                type="button"
+                disabled={!account}
+                onClick={() => {
+                  navigator.clipboard?.writeText(message).then(
+                    () => toast.success("Copied"),
+                    () => toast.error("Couldn't copy: select it instead"),
+                  );
+                }}
+              >
+                <Copy /> Copy details
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : (
         <form
           className="space-y-4"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!client || !type) return;
-            const res = await run(() => openAccount({ userId: client.id, accountTypeId: Number(type), nickname: nickname.trim() || undefined }).unwrap().then(() => true), "Account opened");
-            if (res) close();
+            if (!client || !chosen) return;
+            const next = { typeName: `${chosen.name}${chosen.accountType === "DEMO" ? " (demo)" : " (real)"}`, before: client.tradingAccounts.map((a) => a.id) };
+            const res = await run(() => openAccount({ userId: client.id, accountTypeId: Number(type), nickname: nickname.trim() || undefined, tradingPassword: password }).unwrap().then(() => true), "Account opened");
+            if (res) setOpened(next);
           }}
         >
           <Field label="Account type" hint={chosen ? `Leverage 1:${chosen.leverage}, set by the account type.` : undefined}>
@@ -155,10 +193,21 @@ export function OpenAccountDialog({ client, onOpenChange }: { client: ClientRow 
           <Field label="Nickname (optional)" htmlFor="oa-nick">
             <Input id="oa-nick" value={nickname} onChange={(e) => setNickname(e.target.value)} />
           </Field>
+          <Field label="Trading password" htmlFor="oa-pw" error={pwProblem} hint="Keep this one or type your own. You can copy it with the login ID after the account opens.">
+            <div className="flex gap-2">
+              <Input id="oa-pw" value={password} onChange={(e) => setPassword(e.target.value)} className="font-mono" spellCheck={false} autoComplete="off" />
+              <Button type="button" variant="outline" onClick={() => setPassword(generatePassword())} aria-label="Make a new trading password">
+                <RefreshCw />
+              </Button>
+            </div>
+          </Field>
           {chosen?.accountType === "DEMO" && <Note>A demo account has practice money only. It never touches your platform money or revenue.</Note>}
+          {meta.isError && <ErrorNote message={`Couldn't load the account types: ${errorMessage(meta.error)}`} />}
+          {meta.isSuccess && types.length === 0 && <Note tone="warn">There are no account types yet. The main admin adds them on the Account types page.</Note>}
           {error && <ErrorNote message={error} />}
-          <Footer busy={busy} label="Open account" onCancel={close} disabled={!type} />
+          <Footer busy={busy} label="Open account" onCancel={close} disabled={!chosen || !!pwProblem} />
         </form>
+        )}
       </DialogContent>
     </Dialog>
   );

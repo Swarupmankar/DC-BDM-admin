@@ -120,7 +120,7 @@ export function passwordProblem(pw: string): string | null {
 
 /** A password made in the browser that meets the rule, shown once and never kept. */
 export function generatePassword(length = 14): string {
-  const sets = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789", "!@#$%&*?-_"];
+  const sets = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789", "!@#$%&*?"];
   const all = sets.join("");
   const bytes = new Uint32Array(length);
   crypto.getRandomValues(bytes);
