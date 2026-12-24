@@ -58,7 +58,7 @@ function MustChangeGate() {
           if (!o && tokens) dispatch(passwordChanged(tokens));
         }}
         own
-        onSubmit={async ({ password, currentPassword }) => {
+        onSubmit={async ({ password }, currentPassword) => {
           const res = await change({ currentPassword, password }).unwrap();
           setTokens(res.tokens);
         }}

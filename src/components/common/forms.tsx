@@ -227,8 +227,8 @@ export function PasswordDialog({
   who?: string;
   own?: boolean;
   allowMustChange?: boolean;
-  /** With `own`, currentPassword is the one being replaced. */
-  onSubmit: (body: { password: string; mustChange: boolean; currentPassword: string }) => Promise<unknown>;
+  /** currentPassword is only for `own`: apart from the body, because the set-password endpoints refuse it. */
+  onSubmit: (body: { password: string; mustChange: boolean }, currentPassword: string) => Promise<unknown>;
 }) {
   const [current, setCurrent] = useState("");
   const [pw, setPw] = useState("");
@@ -281,7 +281,7 @@ export function PasswordDialog({
             className="space-y-4"
             onSubmit={async (e) => {
               e.preventDefault();
-              const ok = await run(async () => (await onSubmit({ password: pw, mustChange: allowMustChange && mustChange, currentPassword: current }), true));
+              const ok = await run(async () => (await onSubmit({ password: pw, mustChange: allowMustChange && mustChange }, current), true));
               if (ok) {
                 setCurrent("");
                 setDone(true);

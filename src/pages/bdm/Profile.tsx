@@ -67,7 +67,7 @@ export default function BdmProfile() {
         open={pw}
         onOpenChange={setPw}
         own
-        onSubmit={({ password, currentPassword }) => change({ currentPassword, password }).unwrap().then((res) => dispatch(passwordChanged(res.tokens)))}
+        onSubmit={({ password }, currentPassword) => change({ currentPassword, password }).unwrap().then((res) => dispatch(passwordChanged(res.tokens)))}
       />
     </div>
   );
